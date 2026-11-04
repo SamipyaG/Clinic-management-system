@@ -16,6 +16,7 @@ import clinicalRoutes from './routes/clinical.js';
 import labRoutes from './routes/lab.js';
 import pharmacyRoutes from './routes/pharmacy.js';
 import inventoryRoutes from './routes/inventory.js';
+import purchaseRoutes from './routes/purchases.js';
 import billingRoutes from './routes/billing.js';
 import expenseRoutes from './routes/expenses.js';
 import reportRoutes from './routes/reports.js';
@@ -51,6 +52,7 @@ export const createApp = () => {
   api.use('/lab', labRoutes);
   api.use('/pharmacy', pharmacyRoutes);
   api.use('/inventory', inventoryRoutes);
+  api.use('/purchases', purchaseRoutes);
   api.use('/billing', billingRoutes);
   api.use('/expenses', expenseRoutes);
   api.use('/reports', reportRoutes);

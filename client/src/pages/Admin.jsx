@@ -1,13 +1,38 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useAction, useLoad } from '../hooks.js';
-import { fmtDateTime, label, toMinor } from '../format.js';
+import { fmtDateTime, label, money, toMinor } from '../format.js';
 import { useAuth } from '../auth.jsx';
-import { Badge, Card, ErrorMsg, Field, Loading, Table, Tabs, useFormState } from '../components/ui.jsx';
+import { Badge, Card, ErrorMsg, Field, Loading, Modal, Table, Tabs, useFormState } from '../components/ui.jsx';
 import { Branches, Platform, SystemHealth } from '../components/SystemPanels.jsx';
 
 const ROLES = ['clinic_admin', 'receptionist', 'nurse', 'pharmacist', 'lab_staff', 'accountant'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function ResetPassword({ user }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const save = useAction(async (e) => {
+    e.preventDefault();
+    await api(`/admin/users/${user._id}/reset-password`, { method: 'POST', body: { password } });
+    setPassword('');
+    setOpen(false);
+  });
+  return (
+    <>
+      <button className="secondary small" onClick={() => setOpen(true)}>Reset password</button>
+      {open && (
+        <Modal title={`Reset password for ${user.name}`} onClose={() => setOpen(false)}>
+          <form onSubmit={save.run}>
+            <Field label="New temporary password" hint="At least 8 characters. Tell them to change it after signing in."><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required /></Field>
+            <ErrorMsg error={save.error} />
+            <button disabled={save.busy}>Set password</button>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}
 
 function Staff() {
   const users = useLoad(() => api('/admin/users'));
@@ -27,7 +52,7 @@ function Staff() {
       <Table rows={users.data} columns={[
         { h: 'Name', c: (u) => u.name }, { h: 'Email', c: (u) => u.email }, { h: 'Role', c: (u) => label(u.role) },
         { h: 'Last login', c: (u) => fmtDateTime(u.lastLoginAt) }, { h: 'Active', c: (u) => <Badge value={u.active ? 'ok' : 'cancelled'} /> },
-        { h: '', c: (u) => <button className="secondary small" onClick={() => toggle.run(u)}>{u.active ? 'Deactivate' : 'Activate'}</button> },
+        { h: '', c: (u) => <div className="row"><button className="secondary small" onClick={() => toggle.run(u)}>{u.active ? 'Deactivate' : 'Activate'}</button><ResetPassword user={u} /></div> },
       ]} />
       <Card title="Add staff account">
         <form onSubmit={add.run}>
@@ -69,8 +94,57 @@ function Departments({ reloadKey, onChanged }) {
   );
 }
 
+function EditDoctor({ doctor: d, departments, onClose, onSaved }) {
+  const first = d.schedule[0];
+  const [f, set] = useFormState({
+    name: d.user?.name ?? '', phone: d.phone ?? d.user?.phone ?? '', department: d.department?._id ?? '',
+    qualification: d.qualification ?? '', specialization: d.specialization ?? '', fee: String(d.consultationFee / 100),
+    slotMinutes: d.slotMinutes, maxDaily: d.maxDailyAppointments, active: d.active,
+    start: first?.start ?? '09:00', end: first?.end ?? '17:00', breakStart: first?.breaks?.[0]?.start ?? '', breakEnd: first?.breaks?.[0]?.end ?? '',
+    days: d.schedule.map((x) => x.day),
+  });
+  const toggleDay = (day) => set('days')(f.days.includes(day) ? f.days.filter((x) => x !== day) : [...f.days, day]);
+  const save = useAction(async (e) => {
+    e.preventDefault();
+    await api(`/doctors/${d._id}`, { method: 'PATCH', body: {
+      name: f.name, phone: f.phone || undefined, department: f.department,
+      qualification: f.qualification || undefined, specialization: f.specialization || undefined,
+      consultationFee: toMinor(f.fee || 0), slotMinutes: Number(f.slotMinutes), maxDailyAppointments: Number(f.maxDaily), active: f.active,
+      schedule: [...f.days].sort().map((day) => ({ day, start: f.start, end: f.end, breaks: f.breakStart && f.breakEnd ? [{ start: f.breakStart, end: f.breakEnd }] : [] })),
+    } });
+    onSaved();
+  });
+  return (
+    <Modal title={`Edit ${d.user?.name}`} wide onClose={onClose}>
+      <form onSubmit={save.run}>
+        <div className="form-grid">
+          <Field label="Name"><input value={f.name} onChange={set('name')} required /></Field>
+          <Field label="Phone"><input value={f.phone} onChange={set('phone')} /></Field>
+          <Field label="Department"><select value={f.department} onChange={set('department')} required>{departments?.map((x) => <option key={x._id} value={x._id}>{x.name}</option>)}</select></Field>
+          <Field label="Qualification"><input value={f.qualification} onChange={set('qualification')} /></Field>
+          <Field label="Specialization"><input value={f.specialization} onChange={set('specialization')} /></Field>
+          <Field label="Consultation fee"><input type="number" step="0.01" min="0" value={f.fee} onChange={set('fee')} /></Field>
+          <Field label="Appointment length (min)"><input type="number" min="5" value={f.slotMinutes} onChange={set('slotMinutes')} /></Field>
+          <Field label="Max appointments / day" hint="0 = unlimited"><input type="number" min="0" value={f.maxDaily} onChange={set('maxDaily')} /></Field>
+          <Field label="Work start"><input type="time" value={f.start} onChange={set('start')} /></Field>
+          <Field label="Work end"><input type="time" value={f.end} onChange={set('end')} /></Field>
+          <Field label="Break start"><input type="time" value={f.breakStart} onChange={set('breakStart')} /></Field>
+          <Field label="Break end"><input type="time" value={f.breakEnd} onChange={set('breakEnd')} /></Field>
+        </div>
+        <Field label="Working days" group>
+          <div className="row">{DAYS.map((day, i) => <label key={day} className="row"><input type="checkbox" checked={f.days.includes(i)} onChange={() => toggleDay(i)} /> {day}</label>)}</div>
+        </Field>
+        <label className="row"><input type="checkbox" checked={f.active} onChange={set('active')} /> Active (can be booked)</label>
+        <ErrorMsg error={save.error} />
+        <button disabled={save.busy}>Save changes</button>
+      </form>
+    </Modal>
+  );
+}
+
 function Doctors({ departments }) {
-  const doctors = useLoad(() => api('/doctors'));
+  const doctors = useLoad(() => api('/doctors?includeInactive=true'));
+  const [editing, setEditing] = useState(null);
   const [f, set, reset] = useFormState({ name: '', email: '', password: '', department: '', qualification: '', specialization: '', fee: '', slotMinutes: 15, maxDaily: 0, start: '09:00', end: '17:00', breakStart: '13:00', breakEnd: '14:00', days: [1, 2, 3, 4, 5] });
   const toggleDay = (d) => set('days')(f.days.includes(d) ? f.days.filter((x) => x !== d) : [...f.days, d]);
   const add = useAction(async (e) => {
@@ -95,7 +169,10 @@ function Doctors({ departments }) {
         { h: 'Doctor', c: (d) => d.user?.name }, { h: 'Department', c: (d) => d.department?.name }, { h: 'Specialization', c: (d) => d.specialization ?? '' },
         { h: 'Days', c: (d) => d.schedule.map((s) => DAYS[s.day]).join(' ') }, { h: 'Slot', c: (d) => `${d.slotMinutes} min` },
         { h: 'Leave', c: (d) => d.leaves.map((l) => `${l.from}→${l.to}`).join(', ') },
+        { h: 'Active', c: (d) => <Badge value={d.active ? 'ok' : 'cancelled'} /> },
+        { h: '', c: (d) => <button className="secondary small" onClick={() => setEditing(d)}>Edit</button> },
       ]} />
+      {editing && <EditDoctor doctor={editing} departments={departments} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); doctors.reload(); }} />}
       <Card title="Add doctor">
         <form onSubmit={add.run}>
           <div className="form-grid">
@@ -120,12 +197,51 @@ function Doctors({ departments }) {
       <Card title="Record doctor leave">
         <form onSubmit={addLeave.run}>
           <div className="form-grid">
-            <Field label="Doctor"><select value={leave.doctor} onChange={setLeave('doctor')} required><option value="">Select</option>{doctors.data?.map((d) => <option key={d._id} value={d._id}>{d.user?.name}</option>)}</select></Field>
+            <Field label="Doctor"><select value={leave.doctor} onChange={setLeave('doctor')} required><option value="">Select</option>{doctors.data?.filter((d) => d.active).map((d) => <option key={d._id} value={d._id}>{d.user?.name}</option>)}</select></Field>
             <Field label="From"><input type="date" value={leave.from} onChange={setLeave('from')} required /></Field>
             <Field label="To"><input type="date" value={leave.to} onChange={setLeave('to')} required /></Field>
             <Field label="Reason"><input value={leave.reason} onChange={setLeave('reason')} /></Field>
           </div>
           <ErrorMsg error={addLeave.error} /><button disabled={addLeave.busy}>Save leave</button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
+function PriceList() {
+  const services = useLoad(() => api('/billing/services?all=true'));
+  const [f, set, reset] = useFormState({ name: '', category: 'service', price: '' });
+  const add = useAction(async (e) => {
+    e.preventDefault();
+    await api('/billing/services', { method: 'POST', body: { name: f.name, category: f.category, price: toMinor(f.price) } });
+    reset(); services.reload();
+  });
+  const update = useAction(async (s, body) => {
+    await api(`/billing/services/${s._id}`, { method: 'PATCH', body });
+    services.reload();
+  });
+  const reprice = (s) => {
+    const v = window.prompt(`New price for ${s.name}`, String(s.price / 100));
+    if (v != null && v !== '' && !Number.isNaN(Number(v))) update.run(s, { price: toMinor(v) });
+  };
+  return (
+    <div className="stack">
+      <p className="muted">Billing staff pick from this list when adding a charge to an invoice.</p>
+      <ErrorMsg error={update.error} />
+      <Table rows={services.data} empty="No services yet." columns={[
+        { h: 'Service', c: (s) => s.name }, { h: 'Type', c: (s) => label(s.category) }, { h: 'Price', c: (s) => money(s.price) },
+        { h: 'Active', c: (s) => <Badge value={s.active ? 'ok' : 'cancelled'} /> },
+        { h: '', c: (s) => <div className="row"><button className="secondary small" onClick={() => reprice(s)}>Change price</button><button className="secondary small" onClick={() => update.run(s, { active: !s.active })}>{s.active ? 'Hide' : 'Show'}</button></div> },
+      ]} />
+      <Card title="Add service">
+        <form onSubmit={add.run}>
+          <div className="form-grid">
+            <Field label="Name"><input value={f.name} onChange={set('name')} required placeholder="Wound dressing" /></Field>
+            <Field label="Type"><select value={f.category} onChange={set('category')}><option value="service">Service</option><option value="procedure">Procedure</option></select></Field>
+            <Field label="Price"><input type="number" min="0" step="0.01" value={f.price} onChange={set('price')} required /></Field>
+          </div>
+          <ErrorMsg error={add.error} /><button disabled={add.busy}>Add service</button>
         </form>
       </Card>
     </div>
@@ -200,6 +316,7 @@ export default function Admin() {
         { id: 'staff', title: 'Staff', render: () => <Staff /> },
         { id: 'dept', title: 'Departments', render: () => <Departments reloadKey={key} onChanged={() => setKey((k) => k + 1)} /> },
         { id: 'doc', title: 'Doctors', render: () => <Doctors departments={depts.data} /> },
+        { id: 'prices', title: 'Price list', render: () => <PriceList /> },
         { id: 'set', title: 'Clinic settings', render: () => <Settings /> },
         { id: 'audit', title: 'Audit & notifications', render: () => <Audit /> },
         { id: 'branches', title: 'Branches', render: () => <Branches /> },

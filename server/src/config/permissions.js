@@ -25,7 +25,7 @@ const PERMISSIONS = {
   ],
   receptionist: [
     'dashboard:read',
-    'billing:read', 'billing:write', 'payment:create', 'clinic:read', 'document:read', 'document:write',
+    'billing:read', 'billing:write', 'catalog:read', 'payment:create', 'clinic:read', 'document:read', 'document:write',
     'patient:create', 'patient:read', 'patient:update', 'doctor:read', 'department:read',
     'appointment:create', 'appointment:read', 'appointment:update',
     'queue:read', 'queue:create', 'queue:update', 'visit:read',
@@ -38,14 +38,14 @@ const PERMISSIONS = {
   pharmacist: [
     'dashboard:read',
     'patient:read', 'department:read', 'prescription:read',
-    'pharmacy:read', 'pharmacy:manage', 'pharmacy:dispense', 'inventory:read', 'inventory:manage',
+    'pharmacy:read', 'pharmacy:manage', 'pharmacy:dispense', 'inventory:read', 'inventory:manage', 'purchase:read', 'purchase:write',
   ],
   lab_staff: ['dashboard:read', 'patient:read', 'department:read', 'lab:read', 'lab:process', 'document:read', 'document:write'],
   accountant: [
     'dashboard:read', 'report:read',
     'patient:read', 'appointment:read',
-    'billing:read', 'billing:write', 'billing:discount', 'payment:create', 'payment:refund',
-    'expense:read', 'expense:write', 'pharmacy:read', 'inventory:read',
+    'billing:read', 'billing:write', 'billing:discount', 'catalog:read', 'payment:create', 'payment:refund',
+    'expense:read', 'expense:write', 'pharmacy:read', 'inventory:read', 'purchase:read',
   ],
   patient: ['doctor:read', 'department:read'],
 };

@@ -40,6 +40,7 @@ export default function PatientDetail() {
   const { id } = useParams();
   const { user } = useAuth();
   const p = useLoad(() => api(`/patients/${id}`), [id]);
+  const referrals = useLoad(() => (['doctor', 'clinic_admin', 'super_admin'].includes(user.role) ? api(`/clinical/patients/${id}/referrals`) : Promise.resolve([])), [id]);
   const timeline = useLoad(() => api(`/patients/${id}/timeline`), [id]);
   const clinical = ['doctor', 'nurse', 'clinic_admin', 'super_admin'].includes(user.role);
   const doctorLike = ['doctor', 'clinic_admin', 'super_admin'].includes(user.role);
@@ -66,6 +67,15 @@ export default function PatientDetail() {
     ...(doctorLike ? [
       { id: 'consults', title: 'Consultations', render: () => (
         <Table rows={consults.data} empty="No consultations." columns={[{ h: 'Date', c: (c) => fmtDate(c.createdAt) }, { h: 'Complaint', c: (c) => c.chiefComplaints ?? '' }, { h: 'Diagnosis', c: (c) => (c.diagnosis ?? []).join(', ') }, { h: 'Follow-up', c: (c) => c.followUpDate ?? '' }]} />
+      ) },
+      { id: 'referrals', title: 'Referrals', render: () => (
+        <Table rows={referrals.data} empty="No referrals." columns={[
+          { h: 'Date', c: (r) => fmtDate(r.createdAt) },
+          { h: 'From', c: (r) => r.fromDoctor?.user?.name ?? '' },
+          { h: 'To', c: (r) => r.toDoctor?.user?.name ?? r.externalFacility ?? '' },
+          { h: 'Reason', c: (r) => r.reason },
+          { h: 'Status', c: (r) => <Badge value={r.status} /> },
+        ]} />
       ) },
       { id: 'rx', title: 'Prescriptions', render: () => (
         <Table rows={rx.data} empty="No prescriptions." columns={[{ h: 'Date', c: (r) => fmtDate(r.createdAt) }, { h: 'Medicines', c: (r) => r.items.map((i) => `${i.medicine} ${i.dosage} ${i.frequency} x ${i.duration}`).join('; ') }, { h: 'Status', c: (r) => <Badge value={r.status} /> }, { h: '', c: (r) => <button className="secondary small" onClick={() => openFile(`/clinical/prescriptions/${r._id}/pdf`)}>PDF</button> }]} />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../api.js';
+import { api, openFile } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useAction, useLoad } from '../hooks.js';
 import { fmtDateTime, money, toMinor } from '../format.js';
@@ -43,7 +43,7 @@ function OrderDetail({ id, role, onChanged }) {
 
   return (
     <>
-      <p>{o.patient?.name} · {o.patient?.patientId} · <Badge value={o.status} /></p>
+      <div className="row spread"><p>{o.patient?.name} · {o.patient?.patientId} · <Badge value={o.status} /></p><button className="secondary small" onClick={() => openFile(`/lab/orders/${o._id}/pdf`)}>Report PDF</button></div>
       <ErrorMsg error={step.error} />
       <Table rows={o.items} columns={[
         { h: 'Test', c: (i) => i.name },

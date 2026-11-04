@@ -100,3 +100,27 @@ export const prescriptionPdf = ({ clinic, prescription }) =>
     const qr = await qrPng(encodeRef('RX', prescription._id), 120);
     doc.image(qr, 427, 48, { width: 120 });
   });
+
+const FLAG_LABEL = { low: 'LOW', high: 'HIGH', critical_low: 'CRITICAL LOW', critical_high: 'CRITICAL HIGH', normal: 'Normal', unknown: '' };
+
+export const labReportPdf = ({ clinic, order }) =>
+  render(async (doc) => {
+    header(doc, clinic, 'Laboratory report');
+    const p = order.patient;
+    doc.text(`Patient: ${p?.name ?? ''} (${p?.patientId ?? ''})`);
+    doc.text(`Ordered: ${order.createdAt.toISOString().slice(0, 10)}   Status: ${order.status}`).moveDown();
+
+    const w = [150, 90, 100, 90, 69];
+    row(doc, ['Test', 'Result', 'Reference', 'Unit', 'Flag'], w, { bold: true });
+    for (const i of order.items) {
+      const result = i.value != null ? String(i.value) : i.textResult ?? (i.status === 'resulted' ? '' : 'pending');
+      const range = i.range?.low != null ? `${i.range.low} - ${i.range.high}` : '';
+      const abnormal = i.flag && !['normal', 'unknown'].includes(i.flag);
+      if (abnormal) doc.fillColor('#b91c1c');
+      row(doc, [i.name, result, range, i.unit ?? '', FLAG_LABEL[i.flag] ?? ''], w, { bold: abnormal });
+      doc.fillColor('#000');
+    }
+    if (order.reviewNotes) doc.moveDown().font(BOLD).text('Doctor notes').font(REGULAR).text(order.reviewNotes);
+    const qr = await qrPng(encodeRef('LAB', order._id), 90);
+    doc.image(qr, 457, 48, { width: 90 });
+  });

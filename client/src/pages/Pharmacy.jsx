@@ -186,6 +186,118 @@ function Inventory({ canManage }) {
   );
 }
 
+function PurchaseDetail({ id, canWrite, onChanged }) {
+  const po = useLoad(() => api(`/purchases/${id}`), [id]);
+  const [batches, setBatches] = useState({});
+  const setBatch = (line, key, value) => setBatches((b) => ({ ...b, [line]: { ...b[line], [key]: value } }));
+  const receive = useAction(async () => {
+    const list = po.data.lines
+      .filter((l) => l.kind === 'medicine')
+      .map((l) => ({ line: l._id, batchNo: batches[l._id]?.batchNo ?? '', expiry: batches[l._id]?.expiry ?? '' }));
+    if (list.some((b) => !b.batchNo.trim() || !b.expiry)) throw new Error('Enter the batch number and expiry for every medicine before receiving');
+    await api(`/purchases/${id}/receive`, { method: 'POST', body: { batches: list } });
+    po.reload(); onChanged();
+  });
+  const cancel = useAction(async () => {
+    await api(`/purchases/${id}/cancel`, { method: 'POST' });
+    po.reload(); onChanged();
+  });
+  if (!po.data) return <Loading loading={po.loading} error={po.error} />;
+  const o = po.data;
+  const open = o.status === 'ordered' && canWrite;
+  return (
+    <div className="stack">
+      <p><strong>{o.number}</strong> · {o.supplier?.name} · <Badge value={o.status} /> · {money(o.total)}</p>
+      <Table rows={o.lines} columns={[
+        { h: 'Item', c: (l) => l.name },
+        { h: 'Qty', c: (l) => l.qty },
+        { h: 'Unit cost', c: (l) => money(l.unitCost) },
+        { h: 'Batch no.', c: (l) => (open && l.kind === 'medicine' ? <input aria-label={`Batch number for ${l.name}`} value={batches[l._id]?.batchNo ?? ''} onChange={(e) => setBatch(l._id, 'batchNo', e.target.value)} /> : l.batchNo ?? '') },
+        { h: 'Expiry', c: (l) => (open && l.kind === 'medicine' ? <input type="date" aria-label={`Expiry for ${l.name}`} value={batches[l._id]?.expiry ?? ''} onChange={(e) => setBatch(l._id, 'expiry', e.target.value)} /> : l.expiry ? fmtDate(l.expiry) : '') },
+      ]} />
+      <ErrorMsg error={receive.error ?? cancel.error} />
+      {open && (
+        <div className="row">
+          <button disabled={receive.busy} onClick={() => receive.run()}>Mark as received</button>
+          <button className="secondary" disabled={cancel.busy} onClick={() => window.confirm('Cancel this order?') && cancel.run()}>Cancel order</button>
+        </div>
+      )}
+      {o.status === 'ordered' && <p className="muted">When the delivery arrives, enter the batch number and expiry printed on each medicine, then mark it received. Stock is added then.</p>}
+    </div>
+  );
+}
+
+function Purchases({ canWrite }) {
+  const [status, setStatus] = useState('');
+  const orders = useLoad(() => api(`/purchases${status ? `?status=${status}` : ''}`), [status]);
+  const suppliers = useLoad(() => api('/pharmacy/suppliers'));
+  const medicines = useLoad(() => api('/pharmacy/medicines'));
+  const items = useLoad(() => api('/inventory/items'));
+  const [open, setOpen] = useState(null);
+  const [supplier, setSupplier] = useState('');
+  const [note, setNote] = useState('');
+  const [lines, setLines] = useState([]);
+  const [l, setL, resetL] = useFormState({ kind: 'medicine', ref: '', qty: 1, cost: '' });
+  const options = l.kind === 'medicine' ? medicines.data : items.data;
+  const nameOf = (x) => (l.kind === 'medicine' ? [x.name, x.strength].filter(Boolean).join(' ') : x.name);
+
+  const addLine = (e) => {
+    e.preventDefault();
+    const picked = options?.find((x) => x._id === l.ref);
+    if (!picked) return;
+    setLines((cur) => [...cur, { kind: l.kind, ref: l.ref, name: nameOf(picked), qty: Number(l.qty), unitCost: toMinor(l.cost || 0) }]);
+    resetL();
+  };
+  const create = useAction(async () => {
+    await api('/purchases', { method: 'POST', body: { supplier, note: note || undefined, lines: lines.map(({ name, ...rest }) => rest) } });
+    setLines([]); setNote(''); orders.reload();
+  });
+  const total = lines.reduce((sum, x) => sum + x.qty * x.unitCost, 0);
+
+  return (
+    <div className="stack">
+      <Card title="Purchase orders">
+        <Field label="Show">
+          <select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="ordered">Waiting for delivery</option><option value="received">Received</option><option value="cancelled">Cancelled</option></select>
+        </Field>
+        <Loading loading={orders.loading && !orders.data} error={orders.error} />
+        <Table rows={orders.data} empty="No purchase orders yet." onRow={(o) => setOpen(o._id)} columns={[
+          { h: 'Number', c: (o) => o.number }, { h: 'Supplier', c: (o) => o.supplier?.name }, { h: 'Date', c: (o) => fmtDate(o.createdAt) },
+          { h: 'Total', c: (o) => money(o.total) }, { h: 'Status', c: (o) => <Badge value={o.status} /> },
+        ]} />
+      </Card>
+      {canWrite && (
+        <Card title="New purchase order">
+          <Field label="Supplier"><select value={supplier} onChange={(e) => setSupplier(e.target.value)}><option value="">Select</option>{suppliers.data?.map((x) => <option key={x._id} value={x._id}>{x.name}</option>)}</select></Field>
+          <p className="muted">Add suppliers in Medicines &amp; stock.</p>
+          <form onSubmit={addLine}>
+            <div className="form-grid">
+              <Field label="Type"><select value={l.kind} onChange={(e) => { setL('kind')(e); setL('ref')(''); }}><option value="medicine">Medicine</option><option value="item">Inventory item</option></select></Field>
+              <Field label={l.kind === 'medicine' ? 'Medicine' : 'Item'}><select value={l.ref} onChange={setL('ref')} required><option value="">Select</option>{options?.map((x) => <option key={x._id} value={x._id}>{nameOf(x)}</option>)}</select></Field>
+              <Field label="Quantity"><input type="number" min="1" step="1" value={l.qty} onChange={setL('qty')} required /></Field>
+              <Field label="Cost per unit"><input type="number" min="0" step="0.01" value={l.cost} onChange={setL('cost')} /></Field>
+            </div>
+            <button className="secondary">Add to order</button>
+          </form>
+          {lines.length > 0 && (
+            <>
+              <Table rows={lines} columns={[
+                { h: 'Item', c: (x) => x.name }, { h: 'Qty', c: (x) => x.qty }, { h: 'Unit cost', c: (x) => money(x.unitCost) }, { h: 'Line total', c: (x) => money(x.qty * x.unitCost) },
+                { h: '', c: (x) => <button className="secondary small" onClick={() => setLines((cur) => cur.filter((y) => y !== x))}>Remove</button> },
+              ]} />
+              <p><strong>Order total: {money(total)}</strong></p>
+              <Field label="Note"><input value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+              <ErrorMsg error={create.error} />
+              <button disabled={create.busy || !supplier} onClick={() => create.run()}>Place order</button>
+            </>
+          )}
+        </Card>
+      )}
+      {open && <Modal title="Purchase order" wide onClose={() => setOpen(null)}><PurchaseDetail id={open} canWrite={canWrite} onChanged={orders.reload} /></Modal>}
+    </div>
+  );
+}
+
 export default function Pharmacy() {
   const { user } = useAuth();
   const manage = ['pharmacist', 'clinic_admin', 'super_admin'].includes(user.role);
@@ -195,6 +307,7 @@ export default function Pharmacy() {
         { id: 'stock', title: 'Medicines & stock', render: () => <Stock /> },
         { id: 'alerts', title: 'Expiry & stock alerts', render: () => <Alerts /> },
         { id: 'inventory', title: 'Inventory', render: () => <Inventory canManage /> },
+        { id: 'purchases', title: 'Purchase orders', render: () => <Purchases canWrite={['pharmacist', 'clinic_admin', 'super_admin'].includes(user.role)} /> },
       ]
     : [{ id: 'inventory', title: 'Inventory', render: () => <Inventory canManage={false} /> }];
   return (

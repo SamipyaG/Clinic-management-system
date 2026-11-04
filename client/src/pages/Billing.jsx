@@ -10,6 +10,14 @@ function InvoiceDetail({ id, onChanged }) {
   const inv = useLoad(() => api(`/billing/invoices/${id}`), [id]);
   const [pay, setPay, resetPay] = useFormState({ method: 'cash', amount: '', reference: '' });
   const [line, setLine, resetLine] = useFormState({ type: 'service', description: '', qty: 1, unit: '' });
+  const services = useLoad(() => api('/billing/services'));
+  const pickService = (e) => {
+    const s = services.data?.find((x) => x._id === e.target.value);
+    if (!s) return;
+    setLine('type')(s.category);
+    setLine('description')(s.name);
+    setLine('unit')(String(s.price / 100));
+  };
   const [disc, setDisc] = useFormState({ type: 'percent', value: '' });
   const refresh = () => { inv.reload(); onChanged(); };
 
@@ -72,6 +80,9 @@ function InvoiceDetail({ id, onChanged }) {
       <div className="grid cols-2">
         <Card title="Add charge">
           <form onSubmit={addLine.run}>
+            {services.data?.length > 0 && (
+              <Field label="From price list"><select value="" onChange={pickService}><option value="">Choose a service to fill the fields</option>{services.data.map((s) => <option key={s._id} value={s._id}>{s.name} - {money(s.price)}</option>)}</select></Field>
+            )}
             <div className="form-grid">
               <Field label="Type"><select value={line.type} onChange={setLine('type')}><option value="service">Service</option><option value="procedure">Procedure</option></select></Field>
               <Field label="Description"><input value={line.description} onChange={setLine('description')} required /></Field>

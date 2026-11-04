@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Invoice, Payment } from '../models/Billing.js';
+import { ServiceItem } from '../models/Purchase.js';
 import { Visit } from '../models/Visit.js';
 import { Clinic } from '../models/Clinic.js';
 import { audit } from '../models/AuditLog.js';
@@ -128,6 +129,33 @@ router.post('/invoices/:id/refunds', authorize('payment:refund'), validate(payme
   const updated = await refreshInvoice(invoice._id);
   audit(req, 'payment.refund', 'Payment', refund.id, { amount: refund.amount });
   res.status(201).json({ payment: refund, invoice: updated });
+}));
+
+// ---------- Service price list ----------
+const serviceSchema = z.object({
+  name: z.string().min(1),
+  category: z.enum(['procedure', 'service']).default('service'),
+  price: z.number().int().min(0),
+  active: z.boolean().optional(),
+});
+
+router.get('/services', authorize('catalog:read'), asyncHandler(async (req, res) => {
+  const filter = { clinic: req.user.clinic };
+  if (req.query.all !== 'true') filter.active = true;
+  res.json(await ServiceItem.find(filter).sort('name'));
+}));
+
+router.post('/services', authorize('billing:discount'), validate(serviceSchema), asyncHandler(async (req, res) => {
+  const service = await ServiceItem.create({ ...req.body, clinic: req.user.clinic });
+  audit(req, 'service.create', 'ServiceItem', service.id);
+  res.status(201).json(service);
+}));
+
+router.patch('/services/:id', authorize('billing:discount'), validate(serviceSchema.partial()), asyncHandler(async (req, res) => {
+  const service = await ServiceItem.findOneAndUpdate({ _id: req.params.id, clinic: req.user.clinic }, req.body, { new: true, runValidators: true });
+  if (!service) throw notFound('Service not found');
+  audit(req, 'service.update', 'ServiceItem', service.id);
+  res.json(service);
 }));
 
 // ---------- Receipts ----------

@@ -44,6 +44,17 @@ router.patch('/users/:id', authorize('user:manage'), validate(z.object({ active:
   res.json(user);
 }));
 
+router.post('/users/:id/reset-password', authorize('user:manage'), validate(z.object({ password: z.string().min(8) })), asyncHandler(async (req, res) => {
+  const user = await User.findOneAndUpdate(
+    { _id: req.params.id, clinic: req.user.clinic },
+    { passwordHash: await User.hashPassword(req.body.password) },
+    { new: true },
+  );
+  if (!user) throw notFound('User not found');
+  audit(req, 'user.reset_password', 'User', user.id);
+  res.json({ ok: true });
+}));
+
 // ---------- Patient portal accounts ----------
 router.post('/patients/:id/portal-account', authorize('patient:update'), validate(z.object({ email: z.string().email(), password: z.string().min(8) })), asyncHandler(async (req, res) => {
   const patient = await Patient.findOne({ _id: req.params.id, clinic: req.user.clinic });

@@ -194,7 +194,12 @@ router.post('/visits/:visitId/referrals', authorize('referral:write'), validate(
 }));
 
 router.get('/patients/:patientId/referrals', authorize('referral:read'), asyncHandler(async (req, res) => {
-  res.json(await Referral.find({ clinic: req.user.clinic, patient: req.params.patientId }).sort('-createdAt'));
+  res.json(
+    await Referral.find({ clinic: req.user.clinic, patient: req.params.patientId })
+      .sort('-createdAt')
+      .populate({ path: 'fromDoctor', select: 'user', populate: { path: 'user', select: 'name' } })
+      .populate({ path: 'toDoctor', select: 'user', populate: { path: 'user', select: 'name' } }),
+  );
 }));
 
 export default router;

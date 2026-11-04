@@ -6,6 +6,7 @@ import { ACCESS } from '../access.js';
 import { useLoad, useRealtime } from '../hooks.js';
 import { label } from '../format.js';
 import { Modal } from './ui.jsx';
+import ChangePassword from './ChangePassword.jsx';
 
 const NAV = [
   { to: '/', text: 'Dashboard', area: 'dashboard', end: true },
@@ -123,6 +124,7 @@ export default function Layout({ children }) {
             {user.role !== 'patient' && ['clinic_admin', 'super_admin', 'receptionist', 'doctor', 'nurse', 'pharmacist', 'lab_staff'].includes(user.role) && <CodeLookup />}
             <ClinicSwitcher user={user} />
             <Bell />
+            <ChangePassword />
             <button className="secondary" onClick={() => { logout(); navigate('/login'); }}>Sign out</button>
           </div>
         </header>

@@ -7,6 +7,8 @@ import { Patient } from '../models/Patient.js';
 import { audit } from '../models/AuditLog.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
+import { Clinic } from '../models/Clinic.js';
+import { labReportPdf } from '../services/pdf.js';
 import { notifyPatient } from '../services/notifications.js';
 import { ageInYears, deriveOrderStatus, flagResult, pickRange } from '../services/lab.js';
 import { asyncHandler, badRequest, conflict, forbidden, notFound } from '../utils/errors.js';
@@ -89,6 +91,14 @@ router.get('/orders/:id', authorize('lab:read'), asyncHandler(async (req, res) =
   const order = await LabOrder.findOne({ _id: req.params.id, clinic: req.user.clinic }).populate('patient', 'name patientId');
   if (!order) throw notFound('Order not found');
   res.json(order);
+}));
+
+router.get('/orders/:id/pdf', authorize('lab:read'), asyncHandler(async (req, res) => {
+  const order = await LabOrder.findOne({ _id: req.params.id, clinic: req.user.clinic }).populate('patient', 'name patientId');
+  if (!order) throw notFound('Order not found');
+  const clinic = await Clinic.findById(req.user.clinic);
+  res.type('pdf').set('Content-Disposition', `inline; filename="lab-${order.id}.pdf"`);
+  res.send(await labReportPdf({ clinic, order }));
 }));
 
 const loadOrder = async (req) => {

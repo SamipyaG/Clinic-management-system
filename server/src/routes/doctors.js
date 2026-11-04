@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Doctor } from '../models/Doctor.js';
 import { User } from '../models/User.js';
+import { can } from '../config/permissions.js';
 import { audit } from '../models/AuditLog.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
@@ -37,14 +38,15 @@ const createSchema = z.object({
 });
 
 const updateSchema = createSchema
-  .omit({ name: true, email: true, password: true })
+  .omit({ email: true, password: true })
   .partial()
   .extend({ active: z.boolean().optional() });
 
 router.get('/', authorize('doctor:read'), asyncHandler(async (req, res) => {
   const filter = { clinic: req.user.clinic, active: true };
   if (req.query.department) filter.department = req.query.department;
-  res.json(await Doctor.find(filter).populate('user', 'name email').populate('department', 'name'));
+  if (req.query.includeInactive === 'true' && can(req.user.role, 'doctor:update')) delete filter.active;
+  res.json(await Doctor.find(filter).populate('user', 'name email phone').populate('department', 'name'));
 }));
 
 /** The signed-in doctor's own profile (id needed for queue and consultation screens). */
@@ -70,11 +72,19 @@ router.post('/', authorize('doctor:create'), validate(createSchema), asyncHandle
 }));
 
 router.patch('/:id', authorize('doctor:update'), validate(updateSchema), asyncHandler(async (req, res) => {
-  const doctor = await Doctor.findOneAndUpdate({ _id: req.params.id, clinic: req.user.clinic }, req.body, {
+  const { name, ...profile } = req.body;
+  const doctor = await Doctor.findOneAndUpdate({ _id: req.params.id, clinic: req.user.clinic }, profile, {
     new: true,
     runValidators: true,
   });
   if (!doctor) throw notFound('Doctor not found');
+  // The display name and phone live on the login account.
+  const account = {};
+  if (name) account.name = name;
+  if (profile.phone !== undefined) account.phone = profile.phone;
+  if (profile.active === false) account.active = false;
+  if (profile.active === true) account.active = true;
+  if (Object.keys(account).length) await User.updateOne({ _id: doctor.user }, account);
   audit(req, 'doctor.update', 'Doctor', doctor.id);
   res.json(doctor);
 }));

@@ -4,7 +4,7 @@ import { User } from '../models/User.js';
 import { audit } from '../models/AuditLog.js';
 import { authenticate, signToken } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { asyncHandler, unauthorized } from '../utils/errors.js';
+import { asyncHandler, badRequest, unauthorized } from '../utils/errors.js';
 
 const router = Router();
 
@@ -24,6 +24,23 @@ router.post(
     req.user = user;
     audit(req, 'auth.login', 'User', user.id);
     res.json({ token: signToken(user), user });
+  }),
+);
+
+const passwordSchema = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8) });
+
+router.post(
+  '/change-password',
+  authenticate,
+  validate(passwordSchema),
+  asyncHandler(async (req, res) => {
+    const user = await User.findById(req.user.id).select('+passwordHash');
+    if (!(await user.verifyPassword(req.body.currentPassword))) throw unauthorized('Current password is wrong');
+    if (req.body.currentPassword === req.body.newPassword) throw badRequest('Choose a different password');
+    user.passwordHash = await User.hashPassword(req.body.newPassword);
+    await user.save();
+    audit(req, 'auth.change_password', 'User', user.id);
+    res.json({ ok: true });
   }),
 );
 
