@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { io } from 'socket.io-client';
+import { BASE, SERVER } from '../api.js';
 
 // Public waiting-room screen: no sign-in, token numbers only.
 export default function Display() {
@@ -11,13 +12,13 @@ export default function Display() {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      fetch(`/api/v1/public/queue-display/${clinicId}`)
+      fetch(`${BASE}/public/queue-display/${clinicId}`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Display unavailable'))))
         .then((data) => { if (alive) { setBoards(data); setError(''); } })
         .catch((e) => alive && setError(e.message));
     load();
 
-    const socket = io({ auth: { displayClinic: clinicId } });
+    const socket = io(SERVER || undefined, { auth: { displayClinic: clinicId } });
     socket.on('queue:display', (state) =>
       setBoards((bs) => bs.map((b) => (b.doctor === state.doctor ? { ...b, ...state } : b))),
     );

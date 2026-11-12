@@ -22,5 +22,5 @@ export const env = {
   aiProvider: process.env.AI_PROVIDER ?? 'rules', // 'rules' (local, default) or 'anthropic'
   aiModel: process.env.AI_MODEL ?? 'claude-sonnet-5-5',
   anthropicKey: process.env.ANTHROPIC_API_KEY,
-  clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
+  clientOrigin: (process.env.CLIENT_ORIGIN ?? 'http://localhost:5173').replace(/\/+$/, ''),
 };

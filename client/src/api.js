@@ -1,4 +1,6 @@
-const BASE = '/api/v1';
+// Empty in local dev (Vite proxies /api); in production set VITE_API_URL to the server's address.
+export const SERVER = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+export const BASE = `${SERVER}/api/v1`;
 const KEY = 'clinic.token';
 const CLINIC_KEY = 'clinic.active';
 
