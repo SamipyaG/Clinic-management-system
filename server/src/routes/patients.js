@@ -27,7 +27,7 @@ const createSchema = z.object({
 });
 
 /** P-YYMM-00001, sequence reset monthly per clinic. */
-const generatePatientId = async (clinic) => {
+export const generatePatientId =async (clinic) => {
   const now = new Date();
   const yymm = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}`;
   const seq = await nextSeq(`patient:${clinic}:${yymm}`);

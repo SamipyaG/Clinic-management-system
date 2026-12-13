@@ -22,6 +22,7 @@ const patientSchema = new mongoose.Schema(
 
 patientSchema.index({ clinic: 1, patientId: 1 }, { unique: true });
 patientSchema.index({ clinic: 1, phone: 1 });
+patientSchema.index({ clinic: 1, email: 1 });
 patientSchema.index({ name: 'text', phone: 'text', patientId: 'text' });
 
 export const Patient = mongoose.model('Patient', patientSchema);
