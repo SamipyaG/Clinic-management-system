@@ -17,6 +17,17 @@ import Reports from './pages/Reports.jsx';
 import Admin from './pages/Admin.jsx';
 import Portal from './pages/Portal.jsx';
 import Display from './pages/Display.jsx';
+import PublicLayout from './public/PublicLayout.jsx';
+import Home from './public/Home.jsx';
+import Doctors from './public/Doctors.jsx';
+import DoctorProfile from './public/DoctorProfile.jsx';
+import Services from './public/Services.jsx';
+import Book from './public/Book.jsx';
+import BookingConfirm from './public/BookingConfirm.jsx';
+import ManageBooking from './public/ManageBooking.jsx';
+import Register from './public/Register.jsx';
+
+const Pub = ({ el }) => <PublicLayout>{el}</PublicLayout>;
 
 function Guard({ area, children }) {
   const { user } = useAuth();
@@ -37,7 +48,15 @@ export default function App() {
     <Routes>
       <Route path="/login" element={user ? <Navigate to={home(user.role)} replace /> : <Login />} />
       <Route path="/display/:clinicId" element={<Display />} />
-      <Route path="/" element={user?.role === 'patient' ? <Navigate to="/portal" replace /> : <Page area="dashboard" el={<Dashboard />} />} />
+      <Route path="/" element={!user ? <Pub el={<Home />} /> : user.role === 'patient' ? <Navigate to="/portal" replace /> : <Page area="dashboard" el={<Dashboard />} />} />
+      {/* Public site: no login needed. */}
+      <Route path="/doctors" element={<Pub el={<Doctors />} />} />
+      <Route path="/doctors/:id" element={<Pub el={<DoctorProfile />} />} />
+      <Route path="/services" element={<Pub el={<Services />} />} />
+      <Route path="/book" element={<Pub el={<Book />} />} />
+      <Route path="/booking/:reference" element={<Pub el={<BookingConfirm />} />} />
+      <Route path="/manage" element={<Pub el={<ManageBooking />} />} />
+      <Route path="/register" element={user ? <Navigate to={home(user.role)} replace /> : <Pub el={<Register />} />} />
       <Route path="/patients" element={<Page area="patients" el={<Patients />} />} />
       <Route path="/patients/:id" element={<Page area="patients" el={<PatientDetail />} />} />
       <Route path="/appointments" element={<Page area="appointments" el={<Appointments />} />} />

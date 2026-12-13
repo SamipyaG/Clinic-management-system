@@ -25,6 +25,16 @@ export function AuthProvider({ children }) {
     return r.user;
   };
 
+  /** Patient self-sign-up. Resolves with { verify: true } when an emailed code is needed first. */
+  const register = async (body) => {
+    const r = await api('/auth/register', { method: 'POST', body });
+    if (r.verify) return r;
+    setActiveClinic(null);
+    setToken(r.token);
+    setUser(r.user);
+    return r;
+  };
+
   const logout = () => {
     setToken(null);
     setActiveClinic(null);
@@ -33,5 +43,5 @@ export function AuthProvider({ children }) {
   };
 
   if (!ready) return <p className="center muted">Loading...</p>;
-  return <AuthContext.Provider value={{ user, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, login, logout, register }}>{children}</AuthContext.Provider>;
 }

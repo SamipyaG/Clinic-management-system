@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { useAction } from '../hooks.js';
 import { Card, ErrorMsg, Field } from '../components/ui.jsx';
@@ -24,6 +24,9 @@ export default function Login() {
           <ErrorMsg error={submit.error} />
           <button disabled={submit.busy} style={{ width: '100%' }}>{submit.busy ? 'Signing in...' : 'Sign in'}</button>
         </form>
+        <p className="muted" style={{ textAlign: 'center', marginBottom: 0 }}>
+          New patient? <Link to="/register">Create an account</Link> or <Link to="/book">book without one</Link>.
+        </p>
       </Card>
     </div>
   );
