@@ -88,6 +88,20 @@ const clinicSchema = z.object({
   holidays: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
   notificationChannels: z.array(z.enum(['email', 'sms', 'whatsapp', 'in_app'])),
   workingHours: z.object({ start: z.string(), end: z.string() }),
+  profile: z.object({
+    tagline: z.string().max(200),
+    about: z.string().max(3000),
+    mission: z.string().max(1000),
+    vision: z.string().max(1000),
+    established: z.number().int().min(1900).max(2100).nullable(),
+    emergencyPhone: z.string().max(40),
+    founder: z.object({ name: z.string().max(120), title: z.string().max(120), bio: z.string().max(2000), message: z.string().max(1500) }),
+    stats: z.array(z.object({ label: z.string().max(60), value: z.string().max(30) })).max(8),
+    highlights: z.array(z.object({ title: z.string().max(80), text: z.string().max(400) })).max(8),
+    facilities: z.array(z.object({ title: z.string().max(80), text: z.string().max(400) })).max(12),
+    testimonials: z.array(z.object({ name: z.string().max(80), text: z.string().max(600) })).max(8),
+    hours: z.array(z.object({ days: z.string().max(60), time: z.string().max(60) })).max(10),
+  }).partial(),
 }).partial();
 
 router.patch('/clinic', authorize('clinic:manage'), validate(clinicSchema), asyncHandler(async (req, res) => {

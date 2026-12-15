@@ -211,3 +211,25 @@ test('unknown clinic/doctor ids give 404, not a crash', async () => {
   assert.equal((await call('/public/clinics/not-an-id/doctors')).status, 404);
   assert.equal((await call(`/public/clinics/${clinic.id}/doctors/${new mongoose.Types.ObjectId()}`)).status, 404);
 });
+
+test('admin edits the landing-page profile and the public clinic endpoint serves it', async () => {
+  await User.create({ clinic: clinic.id, name: 'Admin', email: 'admin@example.com', role: 'clinic_admin', passwordHash: await User.hashPassword('adminpass123') });
+  const login = await call('/auth/login', { method: 'POST', body: { email: 'admin@example.com', password: 'adminpass123' } });
+  const profile = {
+    tagline: 'Care for all', about: 'About text', established: 2009,
+    founder: { name: 'Dr Founder', title: 'Founder', bio: 'Bio', message: 'Hello' },
+    stats: [{ value: '15+', label: 'Years' }], facilities: [{ title: 'Lab', text: 'Tests' }], hours: [{ days: 'Mon-Fri', time: '9-5' }],
+  };
+  assert.equal((await call('/admin/clinic', { method: 'PATCH', token: login.body.token, body: { name: 'Anand Clinic', profile } })).status, 200);
+  const pub = await call('/public/clinics/default');
+  assert.equal(pub.body.name, 'Anand Clinic');
+  assert.equal(pub.body.profile.founder.name, 'Dr Founder');
+  assert.equal(pub.body.profile.stats[0].value, '15+');
+  // not public data, never exposed here
+  assert.equal(pub.text.includes('notificationChannels'), false);
+  // validation + permissions
+  assert.equal((await call('/admin/clinic', { method: 'PATCH', token: login.body.token, body: { profile: { established: 1500 } } })).status, 400);
+  assert.equal((await call('/admin/clinic', { method: 'PATCH', body: { name: 'Hacked' } })).status, 401);
+  const patient = await call('/auth/login', { method: 'POST', body: { email: 'new@example.com', password: 'longenough1' } });
+  assert.equal((await call('/admin/clinic', { method: 'PATCH', token: patient.body.token, body: { name: 'Hacked' } })).status, 403);
+});

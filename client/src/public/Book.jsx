@@ -26,7 +26,7 @@ function Wizard({ clinic }) {
   const doctors = useLoad(() => pub(clinicPath(clinic, '/doctors')), [clinic.id]);
   const depts = useLoad(() => pub(clinicPath(clinic, '/departments')), [clinic.id]);
 
-  const [dept, setDept] = useState('');
+  const [dept, setDept] = useState(params.get('dept') ?? '');
   const [doctorId, setDoctorId] = useState(params.get('doctor') ?? '');
   const [date, setDate] = useState(params.get('date') ?? '');
   const [time, setTime] = useState(params.get('time') ?? null);
@@ -59,7 +59,7 @@ function Wizard({ clinic }) {
 
   const pickDoctor = (d) => {
     setDoctorId(d.id);
-    setDate(d.nextAvailable?.date ?? dateOffset(1));
+    setDate(params.get('date') ?? d.nextAvailable?.date ?? dateOffset(1));
     setTime(null);
     setStep(1);
     window.scrollTo({ top: 0, behavior: 'smooth' });
