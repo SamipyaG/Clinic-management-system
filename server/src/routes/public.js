@@ -59,6 +59,7 @@ router.get('/queue-display/:clinicId', asyncHandler(async (req, res) => {
 // ---- helpers -----------------------------------------------------------------------------------------------
 const publicClinic = (c) => ({
   id: c.id, name: c.name, address: c.address, phone: c.phone, email: c.email, currency: c.currency, workingHours: c.workingHours,
+  profile: c.profile?.toObject ? c.profile.toObject() : (c.profile ?? {}),
 });
 
 const loadClinic = async (id) => {

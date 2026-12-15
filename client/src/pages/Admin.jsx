@@ -288,6 +288,73 @@ function Settings() {
   );
 }
 
+// Editable "About us" content for the public landing page. Lists are edited one item per line as "first | second".
+const toLines = (items, a, b) => (items ?? []).map((x) => `${x[a] ?? ''} | ${x[b] ?? ''}`).join('\n');
+const fromLines = (text, a, b) => text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+  const i = l.indexOf('|');
+  return i < 0 ? { [a]: l, [b]: '' } : { [a]: l.slice(0, i).trim(), [b]: l.slice(i + 1).trim() };
+});
+
+function LandingPage() {
+  const clinic = useLoad(() => api('/admin/clinic'));
+  const [f, set, , setAll] = useFormState(null);
+  const [saved, setSaved] = useState(false);
+  if (clinic.data && !f) {
+    const p = clinic.data.profile ?? {};
+    setAll({
+      tagline: p.tagline ?? '', about: p.about ?? '', mission: p.mission ?? '', vision: p.vision ?? '', established: p.established ?? '', emergencyPhone: p.emergencyPhone ?? '',
+      founderName: p.founder?.name ?? '', founderTitle: p.founder?.title ?? '', founderBio: p.founder?.bio ?? '', founderMessage: p.founder?.message ?? '',
+      stats: toLines(p.stats, 'value', 'label'), highlights: toLines(p.highlights, 'title', 'text'), facilities: toLines(p.facilities, 'title', 'text'),
+      testimonials: toLines(p.testimonials, 'name', 'text'), hours: toLines(p.hours, 'days', 'time'),
+    });
+  }
+  const save = useAction(async (e) => {
+    e.preventDefault();
+    setSaved(false);
+    await api('/admin/clinic', { method: 'PATCH', body: { profile: {
+      tagline: f.tagline, about: f.about, mission: f.mission, vision: f.vision, emergencyPhone: f.emergencyPhone,
+      established: f.established === '' ? null : Number(f.established),
+      founder: { name: f.founderName, title: f.founderTitle, bio: f.founderBio, message: f.founderMessage },
+      stats: fromLines(f.stats, 'value', 'label'), highlights: fromLines(f.highlights, 'title', 'text'), facilities: fromLines(f.facilities, 'title', 'text'),
+      testimonials: fromLines(f.testimonials, 'name', 'text'), hours: fromLines(f.hours, 'days', 'time'),
+    } } });
+    setSaved(true);
+  });
+  if (!f) return <Loading loading={clinic.loading} error={clinic.error} />;
+  return (
+    <form onSubmit={save.run} className="stack">
+      <Card title="About the clinic" actions={<a href="/" target="_blank" rel="noreferrer">View public page</a>}>
+        <Field label="Tagline"><input value={f.tagline} onChange={set('tagline')} maxLength={200} /></Field>
+        <Field label="About us"><textarea rows={5} value={f.about} onChange={set('about')} maxLength={3000} /></Field>
+        <div className="form-grid">
+          <Field label="Mission"><textarea rows={3} value={f.mission} onChange={set('mission')} maxLength={1000} /></Field>
+          <Field label="Vision"><textarea rows={3} value={f.vision} onChange={set('vision')} maxLength={1000} /></Field>
+          <Field label="Year established"><input type="number" min="1900" max="2100" value={f.established} onChange={set('established')} /></Field>
+          <Field label="Emergency phone"><input value={f.emergencyPhone} onChange={set('emergencyPhone')} /></Field>
+        </div>
+      </Card>
+      <Card title="Founder">
+        <div className="form-grid">
+          <Field label="Name"><input value={f.founderName} onChange={set('founderName')} /></Field>
+          <Field label="Title"><input value={f.founderTitle} onChange={set('founderTitle')} placeholder="Founder & Chief Medical Officer" /></Field>
+        </div>
+        <Field label="Short biography"><textarea rows={3} value={f.founderBio} onChange={set('founderBio')} maxLength={2000} /></Field>
+        <Field label="Message from the founder"><textarea rows={3} value={f.founderMessage} onChange={set('founderMessage')} maxLength={1500} /></Field>
+      </Card>
+      <Card title="Highlights, numbers and facilities">
+        <p className="muted">One item per line, written as <code>first part | second part</code>.</p>
+        <Field label="Numbers (value | label)" hint="e.g. 15+ | Years of care (max 8 lines)"><textarea rows={4} value={f.stats} onChange={set('stats')} /></Field>
+        <Field label="Why choose us (title | text)"><textarea rows={4} value={f.highlights} onChange={set('highlights')} /></Field>
+        <Field label="Facilities (title | text)"><textarea rows={6} value={f.facilities} onChange={set('facilities')} /></Field>
+        <Field label="Patient stories (name | quote)"><textarea rows={4} value={f.testimonials} onChange={set('testimonials')} /></Field>
+        <Field label="Opening hours (days | time)"><textarea rows={3} value={f.hours} onChange={set('hours')} /></Field>
+      </Card>
+      <ErrorMsg error={save.error} />
+      <div className="row"><button disabled={save.busy}>{save.busy ? 'Saving...' : 'Save landing page'}</button>{saved && <span className="badge good">Saved. The public page is updated.</span>}</div>
+    </form>
+  );
+}
+
 function Audit() {
   const log = useLoad(() => api('/admin/audit?limit=200'));
   const sent = useLoad(() => api('/notifications/log'));
@@ -318,6 +385,7 @@ export default function Admin() {
         { id: 'doc', title: 'Doctors', render: () => <Doctors departments={depts.data} /> },
         { id: 'prices', title: 'Price list', render: () => <PriceList /> },
         { id: 'set', title: 'Clinic settings', render: () => <Settings /> },
+        { id: 'landing', title: 'Landing page', render: () => <LandingPage /> },
         { id: 'audit', title: 'Audit & notifications', render: () => <Audit /> },
         { id: 'branches', title: 'Branches', render: () => <Branches /> },
         { id: 'system', title: 'System health & backups', render: () => <SystemHealth isSuper={isSuper} /> },

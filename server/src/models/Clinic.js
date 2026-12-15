@@ -13,6 +13,21 @@ const clinicSchema = new mongoose.Schema(
     holidays: [{ type: String }], // 'YYYY-MM-DD'
     notificationChannels: { type: [String], enum: ['email', 'sms', 'whatsapp', 'in_app'], default: ['email', 'sms', 'in_app'] },
     workingHours: { start: { type: String, default: '09:00' }, end: { type: String, default: '17:00' } },
+    // Public "About us" content shown on the landing page; edited by the clinic admin.
+    profile: {
+      tagline: String,
+      about: String,
+      mission: String,
+      vision: String,
+      established: Number,
+      emergencyPhone: String,
+      founder: { name: String, title: String, bio: String, message: String },
+      stats: [{ _id: false, label: String, value: String }],
+      highlights: [{ _id: false, title: String, text: String }],
+      facilities: [{ _id: false, title: String, text: String }],
+      testimonials: [{ _id: false, name: String, text: String }],
+      hours: [{ _id: false, days: String, time: String }],
+    },
   },
   { timestamps: true },
 );
